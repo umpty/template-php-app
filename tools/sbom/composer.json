@@ -1,0 +1,13 @@
+{
+    "license": "MIT",
+    "require": {
+        "cyclonedx/cyclonedx-php-composer": "^7.0",
+        "opis/json-schema": "^2.3"
+    },
+    "config": {
+        "allow-plugins": {
+            "cyclonedx/cyclonedx-php-composer": true
+        },
+        "sort-packages": true
+    }
+}

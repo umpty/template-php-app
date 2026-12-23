@@ -1,0 +1,38 @@
+{
+    "name": "umpty/template-php-app",
+    "type": "project",
+    "description": "Starting point for umpty PHP application projects",
+    "license": "MIT",
+    "require": {
+        "php": "^8.5",
+        "ext-mbstring": "*",
+        "ext-pdo": "*",
+        "ext-pdo_sqlite": "*",
+        "ext-zend-opcache": "*"
+    },
+    "require-dev": {
+        "ext-simplexml": "*",
+        "friendsofphp/php-cs-fixer": "^3.95",
+        "phpstan/phpstan": "^2.4",
+        "phpstan/phpstan-deprecation-rules": "^2.0",
+        "phpstan/phpstan-phpunit": "^2.1",
+        "phpstan/phpstan-strict-rules": "^2.1",
+        "phpunit/phpunit": "^13.5",
+        "shipmonk/composer-dependency-analyser": "^1.8",
+        "spaze/phpstan-disallowed-calls": "^4.15"
+    },
+    "autoload": {
+        "psr-4": {
+            "Umpty\\TemplatePhpApp\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Umpty\\TemplatePhpApp\\Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "allow-plugins": false,
+        "sort-packages": true
+    }
+}

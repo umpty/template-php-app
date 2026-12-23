@@ -1,0 +1,15 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use Umpty\TemplatePhpApp\Cli;
+use Umpty\TemplatePhpApp\Platform\Autoloader;
+use Umpty\TemplatePhpApp\Platform\Front;
+
+require_once dirname(__DIR__) . '/src/Platform/Autoloader.php';
+Autoloader::register();
+Front::failOnWarnings();
+
+/** @var non-empty-list<string> $argv */
+exit(new Cli(dirname(__DIR__) . '/var', new SplFileObject('php://stdout', 'w'), new SplFileObject('php://stderr', 'w'))->run(array_slice($argv, 1)));

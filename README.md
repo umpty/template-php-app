@@ -1,0 +1,74 @@
+<img src=".github/logo.svg" width="72" height="72" alt="">
+
+# template-php-app
+
+Starting point for umpty PHP application projects.
+
+## Install and update
+
+Needs a web host with PHP 8.5 and HTTPS, and nothing else. In a directory that the web server serves:
+
+```sh
+git clone --branch release https://github.com/umpty/template-php-app.git
+```
+
+Update:
+
+```sh
+git -C template-php-app pull
+```
+
+Without Git, one command does both:
+
+```sh
+mkdir -p template-php-app && curl -fsSLO https://github.com/umpty/template-php-app/releases/latest/download/template-php-app.tar.gz && tar -xzf template-php-app.tar.gz -C template-php-app --strip-components 1
+```
+
+The next visit finishes the update, from any version. Everything of yours is in `template-php-app/var/`, which no update touches. To back up, copy it.
+
+## Usage
+
+Open `https://<your site>/template-php-app/`. The page keeps notes. It has no accounts, so everyone who can open it can read and write.
+
+From a shell, as the user PHP runs as:
+
+```sh
+php template-php-app/bin/template-php-app status
+```
+
+## Configuration
+
+`template-php-app/var/config.ini`, created on the first visit:
+
+| Setting | Default | Means |
+|---|---|---|
+| `title` | `template-php-app` | The name at the top of the page |
+
+On Apache and LiteSpeed the included `.htaccess` keeps everything but `public/` out of reach. On another server make `public/` the web root and send what is not a file to `index.php`. For nginx, with the address of your PHP:
+
+```nginx
+root /srv/template-php-app/public;
+location / {
+    try_files $uri /index.php$is_args$args;
+}
+location = /index.php {
+    include fastcgi_params;
+    fastcgi_param SCRIPT_FILENAME $document_root/index.php;
+    fastcgi_pass unix:/run/php/php-fpm.sock;
+}
+```
+
+OPcache needs no setting. With `opcache.validate_timestamps=0` together with `opcache.restrict_api` an update works too, but pages stay slower until PHP is restarted.
+
+## Development
+
+```sh
+make check
+make serve
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+[MIT](LICENSE)

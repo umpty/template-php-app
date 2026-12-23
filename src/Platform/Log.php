@@ -1,0 +1,42 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Umpty\TemplatePhpApp\Platform;
+
+/**
+ * Problems for the person who runs the installation.
+ */
+final readonly class Log
+{
+    private const int LARGEST = 1048576;
+
+    public function __construct(private string $path) {}
+
+    public function warning(string $message): void
+    {
+        $this->write('warning', $message);
+    }
+
+    public function error(string $message): void
+    {
+        $this->write('error', $message);
+    }
+
+    private function write(string $level, string $message): void
+    {
+        $line = gmdate('Y-m-d\TH:i:s\Z') . " {$level} " . preg_replace('/[\x00-\x1F\x7F]+/', ' ', $message) . "\n";
+        if (is_file($this->path) && filesize($this->path) > self::LARGEST) {
+            rename($this->path, $this->path . '.old');
+        }
+        $existed = is_file($this->path);
+        if (!is_writable($existed ? $this->path : dirname($this->path)) || file_put_contents($this->path, $line, FILE_APPEND | LOCK_EX) === false) {
+            error_log(rtrim($line));
+
+            return;
+        }
+        if (!$existed) {
+            chmod($this->path, 0o600);
+        }
+    }
+}

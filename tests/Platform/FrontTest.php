@@ -1,0 +1,143 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Umpty\TemplatePhpApp\Tests\Platform;
+
+use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\CoversNamespace;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Umpty\TemplatePhpApp\Platform\Html;
+use Umpty\TemplatePhpApp\Platform\Request;
+use Umpty\TemplatePhpApp\Tests\SiteTestCase;
+
+#[CoversNamespace('Umpty\TemplatePhpApp')]
+final class FrontTest extends SiteTestCase
+{
+    /**
+     * @param array<non-decimal-int-string, string> $server
+     */
+    #[DataProvider('origins')]
+    public function testRefusesAChangeThatAnotherSiteSent(array $server, bool $accepted): void
+    {
+        self::assertSame($accepted ? 303 : 403, $this->site->request('POST', '/', ['text' => 'x'], server: $server)->status);
+    }
+
+    /**
+     * @return array<non-decimal-int-string, array{array<non-decimal-int-string, string>, bool}>
+     */
+    public static function origins(): array
+    {
+        return [
+            'this site' => [['HTTP_SEC_FETCH_SITE' => 'same-origin'], true],
+            'another site' => [['HTTP_SEC_FETCH_SITE' => 'cross-site'], false],
+            'a neighbour' => [['HTTP_SEC_FETCH_SITE' => 'same-site'], false],
+            'no page' => [['HTTP_SEC_FETCH_SITE' => 'none'], false],
+            'two answers' => [['HTTP_SEC_FETCH_SITE' => 'cross-site', 'HTTP_ORIGIN' => 'https://app.test'], false],
+            'origin of this site' => [['HTTP_ORIGIN' => 'https://app.test'], true],
+            'origin of another site' => [['HTTP_ORIGIN' => 'https://evil.test'], false],
+            'origin without encryption' => [['HTTP_ORIGIN' => 'http://app.test'], false],
+            'opaque origin' => [['HTTP_ORIGIN' => 'null'], false],
+            'host that is none' => [['HTTP_ORIGIN' => 'https://a"b', 'HTTP_HOST' => 'a"b'], false],
+            'nothing' => [[], false],
+        ];
+    }
+
+    public function testSendsSecurityHeaders(): void
+    {
+        $headers = $this->site->request('GET', '/')->headers;
+
+        self::assertSame(['no-store', 'nosniff', 'max-age=63072000'], [$headers['Cache-Control'] ?? null, $headers['X-Content-Type-Options'] ?? null, $headers['Strict-Transport-Security'] ?? null]);
+        self::assertStringContainsString("default-src 'none'", $headers['Content-Security-Policy'] ?? '');
+        self::assertArrayNotHasKey('Strict-Transport-Security', $this->site->request('GET', '/', server: ['HTTPS' => ''])->headers);
+    }
+
+    public function testDoesNotServeFromAWebRootThatHoldsTheData(): void
+    {
+        $root = $this->site->root;
+
+        self::assertShows('Point it at the directory public', $this->site->request('GET', '/', server: ['DOCUMENT_ROOT' => $root]), 503);
+        self::assertSame(503, $this->site->request('GET', '/', server: ['DOCUMENT_ROOT' => dirname($root), 'HTTP_UMPTY_GUARD' => '1'])->status);
+        self::assertFileDoesNotExist($this->site->directory . '/data.sqlite');
+        self::assertSame(200, $this->site->request('GET', '/', server: ['DOCUMENT_ROOT' => $root, 'REDIRECT_UMPTY_GUARD' => '1'])->status);
+        self::assertSame(200, $this->site->request('GET', '/', server: ['DOCUMENT_ROOT' => $this->site->directory])->status);
+        $answer = $this->site->request('GET', '/x/public/', server: ['DOCUMENT_ROOT' => $root, 'SCRIPT_NAME' => '/x/public/index.php']);
+        self::assertSame([303, '/x/'], [$answer->status, $answer->headers['Location'] ?? null]);
+    }
+
+    public function testReportsAFailureWithoutDetails(): void
+    {
+        $this->site->request('GET', '/');
+        $this->site->database()->change('DROP TABLE notes');
+
+        $page = $this->site->request('GET', '/');
+
+        self::assertShows('Something went wrong', $page, 500);
+        self::assertStringNotContainsString('notes', $page->body);
+        self::assertStringContainsString('no such table: notes', (string) file_get_contents($this->site->directory . '/log.txt'));
+    }
+
+    public function testNoticesAFormThatPhpThrewAway(): void
+    {
+        self::assertShows('Too large', $this->site->request('POST', '/', server: ['CONTENT_LENGTH' => '99999999', 'HTTP_SEC_FETCH_SITE' => 'same-origin']), 413);
+    }
+
+    #[DataProvider('addresses')]
+    public function testFindsItsPlaceInTheAddress(string $uri, string $script, string $base, string $path): void
+    {
+        $request = Request::fromPhp(['REQUEST_URI' => $uri, 'SCRIPT_NAME' => $script], ['a' => ['b'], 'c' => 'd'], []);
+
+        self::assertSame([$base, $path, ['c' => 'd']], [$request->base, $request->path, $request->query]);
+    }
+
+    /**
+     * @return array<non-decimal-int-string, array{string, string, string, string}>
+     */
+    public static function addresses(): array
+    {
+        return [
+            'own host' => ['/a/b?c=d', '/index.php', '', '/a/b'],
+            'directory' => ['/app/a', '/app/index.php', '/app', '/a'],
+            'directory through the root' => ['/app/', '/app/public/index.php', '/app', '/'],
+            'public in the address' => ['/app/public/a', '/app/public/index.php', '/app/public', '/a'],
+            'two slashes' => ['//evil.test/x', '/index.php', '', '/evil.test/x'],
+            'elsewhere' => ['/b', '/app/index.php', '', '/b'],
+        ];
+    }
+
+    /**
+     * @param array<non-decimal-int-string, bool|int|string|null> $attributes
+     */
+    #[DataProvider('unsafeMarkup')]
+    public function testRefusesUnsafeMarkup(string $tag, array $attributes, string $content): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        Html::tag($tag, $attributes, ...($content === '' ? [] : [$content]));
+    }
+
+    /**
+     * @return array<non-decimal-int-string, array{string, array<non-decimal-int-string, bool|int|string|null>, string}>
+     */
+    public static function unsafeMarkup(): array
+    {
+        return [
+            'script address' => ['a', ['href' => 'javascript:alert(1)'], ''],
+            'other host' => ['a', ['href' => '//evil.test'], ''],
+            'other host with a backslash' => ['a', ['href' => '/\evil.test'], ''],
+            'event' => ['a', ['onclick' => 'alert(1)'], ''],
+            'style' => ['p', ['style' => 'x'], ''],
+            'script content' => ['script', [], 'alert(1)'],
+            'style element' => ['style', [], 'x'],
+            'tag' => ['a b', [], ''],
+            'attribute' => ['a', ['x y' => '1'], ''],
+        ];
+    }
+
+    public function testWritesAttributesAndText(): void
+    {
+        $html = Html::tag('input', ['value' => '"<&\'', 'required' => true, 'checked' => false, 'id' => null, 'size' => 3]);
+
+        self::assertSame("<!doctype html>\n<p><input value=\"&quot;&lt;&amp;&apos;\" required size=\"3\">a &lt; b\u{fffd}</p>\n", Html::tag('p', [], $html, "a < b\xff")->document());
+    }
+}

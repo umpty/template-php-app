@@ -1,0 +1,125 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Umpty\TemplatePhpApp\Platform;
+
+use Closure;
+use Error;
+use ErrorException;
+use Throwable;
+
+/**
+ * Turns one request into one response, whatever happens.
+ */
+final readonly class Front
+{
+    /**
+     * @param string $root the directory of the program
+     */
+    public function __construct(private string $root, private Installation $installation) {}
+
+    /**
+     * Warnings and notices are exceptions from here on, so none is ever printed into a page or passed over.
+     */
+    public static function failOnWarnings(): void
+    {
+        set_error_handler(static function (int $severity, string $message, string $file, int $line): never {
+            throw new ErrorException($message, severity: $severity, filename: $file, line: $line);
+        });
+    }
+
+    /**
+     * @param array<array-key, mixed>              $server
+     * @param Closure(Runtime, Request): Response $program
+     */
+    public function respond(array $server, Request $request, Closure $program): Response
+    {
+        if (self::isExposed($server, $this->root)) {
+            if (str_ends_with($request->base, '/public')) {
+                return Response::redirect(substr($request->base, 0, -strlen('public')));
+            }
+
+            return $this->status($request, 503, 'Not available', 'The web server gives access to the files of the program. Point it at the directory public, and at nothing above it.');
+        }
+        if ($request->method === 'POST' && !$request->isFromHere()) {
+            return $this->status($request, 403, 'Refused', 'The request did not come from a page of this site.');
+        }
+        if ($request->truncated) {
+            return $this->status($request, 413, 'Too large', 'What was sent is larger than this server accepts.');
+        }
+        try {
+            return $program($this->installation->open(), $request);
+        } catch (Unavailable $error) {
+            return $this->unavailable($request, $error->getMessage(), $error->passes);
+        } catch (Throwable $error) {
+            $this->installation->log->error($error::class . ": {$error->getMessage()} in {$error->getFile()}:{$error->getLine()}");
+            if ($error instanceof Error && Release::isChanging($this->root, time())) {
+                return $this->unavailable($request, 'An update is being put in place.', true);
+            }
+
+            return $this->status($request, 500, 'Something went wrong', 'The request was not completed. The person who runs this site can find the reason in log.txt.');
+        }
+    }
+
+    public function send(Request $request, Response $response): void
+    {
+        http_response_code($response->status);
+        header_remove('X-Powered-By');
+        foreach ($response->headers as $name => $value) {
+            header("{$name}: {$value}");
+        }
+        if ($request->method !== 'HEAD') {
+            file_put_contents('php://output', $response->body);
+        }
+    }
+
+    /**
+     * Whether the web server could hand out what is in `var`: it is below the web root, and the rules in `.htaccess`
+     * that keep it out of reach did not run.
+     *
+     * @param array<array-key, mixed> $server
+     */
+    private static function isExposed(array $server, string $root): bool
+    {
+        foreach (array_keys($server) as $name) {
+            if (is_string($name) && preg_match('/^(REDIRECT_)*UMPTY_GUARD$/', $name) === 1) {
+                return false;
+            }
+        }
+        $served = $server['DOCUMENT_ROOT'] ?? null;
+        $served = is_string($served) && $served !== '' ? realpath($served) : false;
+
+        return $served !== false && str_starts_with(realpath($root) . '/', rtrim($served, '/') . '/');
+    }
+
+    /**
+     * A page that was asked for loads again by itself. A form that was sent does not: the browser would lose it.
+     */
+    private function unavailable(Request $request, string $reason, bool $passes): Response
+    {
+        if (!$passes) {
+            return $this->status($request, 503, 'Not available', $reason);
+        }
+        $response = $this->status($request, 503, 'Back in a moment', $reason)->with('Retry-After', '2');
+
+        return $request->method === 'POST' ? $response : $response->with('Refresh', '2');
+    }
+
+    private function status(Request $request, int $status, string $title, string $text): Response
+    {
+        return new Response($status, ['Content-Type' => 'text/html; charset=utf-8'], Html::tag(
+            'html',
+            ['lang' => 'en'],
+            Html::tag(
+                'head',
+                [],
+                Html::tag('meta', ['charset' => 'utf-8']),
+                Html::tag('meta', ['name' => 'viewport', 'content' => 'width=device-width, initial-scale=1']),
+                Html::tag('title', [], $title),
+                Html::tag('link', ['rel' => 'stylesheet', 'href' => $request->url('/app.css')]),
+            ),
+            Html::tag('body', [], Html::tag('main', [], Html::tag('h1', [], $title), Html::tag('p', [], $text))),
+        )->document())->secured($request->secure);
+    }
+}

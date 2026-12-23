@@ -1,0 +1,74 @@
+includes:
+  - vendor/phpstan/phpstan/conf/bleedingEdge.neon
+  - vendor/phpstan/phpstan-strict-rules/rules.neon
+  - vendor/phpstan/phpstan-deprecation-rules/rules.neon
+  - vendor/phpstan/phpstan-phpunit/extension.neon
+  - vendor/phpstan/phpstan-phpunit/rules.neon
+  - vendor/spaze/phpstan-disallowed-calls/extension.neon
+  - vendor/spaze/phpstan-disallowed-calls/disallowed-dangerous-calls.neon
+  - vendor/spaze/phpstan-disallowed-calls/disallowed-insecure-calls.neon
+  - phpstan-paths.php
+
+parameters:
+  level: max
+  excludePaths:
+    analyseAndScan:
+      - build (?)
+      - dist (?)
+      - var (?)
+      - '*/node_modules/*'
+      - '*/vendor/*'
+  checkBenevolentUnionTypes: true
+  checkMissingCallableSignature: true
+  checkMissingOverrideMethodAttribute: true
+  checkTooWideParameterOutInProtectedAndPublicMethods: true
+  checkTooWideReturnTypesInProtectedAndPublicMethods: true
+  checkTooWideThrowTypesInProtectedAndPublicMethods: true
+  checkUninitializedProperties: true
+  rememberPossiblyImpureFunctionValues: false
+  reportAlwaysTrueInLastCondition: true
+  reportAnyTypeWideningInVarTag: true
+  reportIgnoresWithoutComments: true
+  reportPossiblyNonexistentConstantArrayOffset: true
+  reportPossiblyNonexistentGeneralArrayOffset: true
+  reportUnsafeArrayStringKeyCasting: detect
+  exceptions:
+    check:
+      throwTypeCovariance: true
+      tooWideImplicitThrowType: true
+  disallowedClasses:
+    -
+      class:
+        - DateTime
+      message: 'it is mutable, use DateTimeImmutable'
+  disallowedFunctionCalls:
+    -
+      function:
+        - 'exec()'
+        - 'passthru()'
+        - 'popen()'
+        - 'shell_exec()'
+        - 'system()'
+      message: 'it runs a shell string, use proc_open() with an argument list'
+    -
+      function: 'proc_open()'
+      message: 'pass the command as an argument list, not as a shell string'
+      allowParamsAnywhere:
+        -
+          position: 1
+          name: 'command'
+          typeString: 'array'
+    -
+      function: 'unserialize()'
+      message: 'it can run code from the data, use json_decode() with JSON_THROW_ON_ERROR'
+    -
+      function:
+        - 'dd()'
+        - 'debug_print_backtrace()'
+        - 'debug_zval_refcount()'
+        - 'dump()'
+      message: 'debug output does not ship'
+  disallowedKeywords:
+    -
+      keyword: 'global'
+      message: 'pass the value in instead'

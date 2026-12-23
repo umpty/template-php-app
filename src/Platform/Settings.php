@@ -1,0 +1,98 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Umpty\TemplatePhpApp\Platform;
+
+use ErrorException;
+
+/**
+ * Reads `config.ini`, creates it on the first start and gives a renamed setting its new name.
+ */
+final readonly class Settings
+{
+    /**
+     * @param string                $defaults the file of a new installation
+     * @param array<string, string> $renamed  the old name of a setting and its current one
+     */
+    public function __construct(private string $path, private string $defaults, private array $renamed, private Log $log) {}
+
+    /**
+     * @return array<array-key, mixed>
+     *
+     * @throws Unavailable when the file cannot be read or is not valid
+     */
+    public function read(): array
+    {
+        if (!is_file($this->path)) {
+            $this->write($this->defaults);
+        }
+        $content = is_readable($this->path) ? file_get_contents($this->path) : false;
+        if ($content === false) {
+            throw new Unavailable('The settings in config.ini cannot be read. Check the permissions of the file.');
+        }
+        $current = $this->rename($content);
+        if ($current !== $content) {
+            $this->store($current);
+        }
+
+        return self::parse($current);
+    }
+
+    /**
+     * Changes only the names. A setting that is there under both keeps its current one.
+     */
+    private function rename(string $content): string
+    {
+        foreach ($this->renamed as $old => $new) {
+            if (preg_match("/^[ \\t]*{$new}[ \\t]*=/m", $content) !== 1) {
+                $content = preg_replace("/^([ \\t]*){$old}(?=[ \\t]*=)/m", "\\1{$new}", $content) ?? $content;
+            }
+        }
+
+        return $content;
+    }
+
+    /**
+     * When the file cannot be written the settings still work under their old name.
+     */
+    private function store(string $content): void
+    {
+        try {
+            $this->write($content);
+        } catch (ErrorException|Unavailable $error) {
+            $this->log->warning("config.ini has a setting under its old name and cannot be changed: {$error->getMessage()}");
+        }
+    }
+
+    /**
+     * @return array<array-key, mixed>
+     */
+    private static function parse(string $content): array
+    {
+        try {
+            $values = parse_ini_string($content, false, INI_SCANNER_RAW);
+        } catch (ErrorException) {
+            $values = false;
+        }
+        if ($values === false) {
+            throw new Unavailable('The settings in config.ini cannot be read. Look for a line without a value or a quote that is not closed.');
+        }
+
+        return $values;
+    }
+
+    /**
+     * @throws ErrorException when a file cannot be opened or put in place
+     * @throws Unavailable    when there is no space
+     */
+    private function write(string $content): void
+    {
+        $new = $this->path . '.new';
+        if (file_put_contents($new, $content) !== strlen($content)) {
+            throw new Unavailable('The settings in config.ini cannot be written. Check the free space.');
+        }
+        chmod($new, 0o600);
+        rename($new, $this->path);
+    }
+}

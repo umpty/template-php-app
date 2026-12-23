@@ -1,0 +1,11 @@
+vendor/
+build/
+dist/
+.phpunit.cache/
+.php-cs-fixer.cache
+.php-cs-fixer.php
+phpstan.neon
+phpunit.xml
+.env
+.DS_Store
+/var/
