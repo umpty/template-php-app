@@ -13,6 +13,7 @@ final readonly class Paths
     public string $database;
     public string $backups;
     public string $lock;
+    public string $entrance;
     public string $log;
 
     public function __construct(public string $directory)
@@ -21,6 +22,7 @@ final readonly class Paths
         $this->database = $directory . '/data.sqlite';
         $this->backups = $directory . '/backups';
         $this->lock = $directory . '/lock';
+        $this->entrance = $directory . '/lock-entrance';
         $this->log = $directory . '/log.txt';
     }
 }

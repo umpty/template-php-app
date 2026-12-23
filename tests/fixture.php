@@ -22,5 +22,6 @@ $settings = $site->directory . '/config.ini';
 file_put_contents($settings, "; a remark of the owner\n" . str_replace('"template-php-app"', '"Pantry"', (string) file_get_contents($settings)));
 Site::copy($site->directory, $target);
 unlink($target . '/lock');
+unlink($target . '/lock-entrance');
 file_put_contents($target . '/content.json', json_encode(new Notes($site->database())->latest(), JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n");
 $site->remove();

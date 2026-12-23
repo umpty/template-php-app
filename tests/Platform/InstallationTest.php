@@ -6,6 +6,7 @@ namespace Umpty\TemplatePhpApp\Tests\Platform;
 
 use PHPUnit\Framework\Attributes\CoversNamespace;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Umpty\TemplatePhpApp\Platform\Log;
 use Umpty\TemplatePhpApp\Platform\Settings;
 use Umpty\TemplatePhpApp\Tests\SiteTestCase;
@@ -58,10 +59,12 @@ final class InstallationTest extends SiteTestCase
         self::assertStringContainsString('not a database', (string) file_get_contents($this->site->directory . '/log.txt'));
     }
 
-    public function testWaitsForAnUpdateAndThenAsksToComeBack(): void
+    #[TestWith(['/lock'], 'that is running')]
+    #[TestWith(['/lock-entrance'], 'that waits for its turn')]
+    public function testWaitsForAnUpdateAndThenAsksToComeBack(string $file): void
     {
         $this->site->request('GET', '/');
-        $lock = fopen($this->site->directory . '/lock', 'c');
+        $lock = fopen($this->site->directory . $file, 'c');
         self::assertIsResource($lock);
         flock($lock, LOCK_EX);
 
@@ -133,11 +136,14 @@ final class InstallationTest extends SiteTestCase
     {
         $path = $this->site->directory . '/config.ini';
         file_put_contents($path, "old = 7\n");
-        mkdir($path . '.new');
-
-        self::assertSame(['new' => '7'], $this->settings()->read());
+        chmod($this->site->directory, 0o500);
+        try {
+            self::assertSame(['new' => '7'], $this->settings()->read());
+        } finally {
+            chmod($this->site->directory, 0o700);
+        }
         self::assertSame("old = 7\n", file_get_contents($path));
-        self::assertStringContainsString('cannot be changed', (string) file_get_contents($this->site->directory . '/log.txt'));
+        self::assertStringContainsString('cannot be changed', (string) file_get_contents($this->site->root . '/log.txt'));
     }
 
     public function testTheLogStaysSmallAndOnOneLine(): void
@@ -153,6 +159,6 @@ final class InstallationTest extends SiteTestCase
 
     private function settings(): Settings
     {
-        return new Settings($this->site->directory . '/config.ini', '', ['old' => 'new'], new Log($this->site->directory . '/log.txt'));
+        return new Settings($this->site->directory . '/config.ini', '', ['old' => 'new'], new Log($this->site->root . '/log.txt'));
     }
 }

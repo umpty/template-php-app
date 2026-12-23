@@ -94,8 +94,8 @@ final class Release
     private static function files(string $root): iterable
     {
         clearstatcache();
-        foreach (['public', 'src'] as $directory) {
-            foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator("{$root}/{$directory}", FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::SELF_FIRST) as $file) {
+        foreach (array_filter(["{$root}/public", "{$root}/src"], is_dir(...)) as $directory) {
+            foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::SELF_FIRST) as $file) {
                 if ($file instanceof SplFileInfo) {
                     yield $file;
                 }

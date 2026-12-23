@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Umpty\TemplatePhpApp\Platform;
 
 use Closure;
-use Error;
 use ErrorException;
 use Throwable;
 
@@ -53,10 +52,14 @@ final readonly class Front
         } catch (Unavailable $error) {
             return $this->unavailable($request, $error->getMessage(), $error->passes);
         } catch (Throwable $error) {
-            $this->installation->log->error($error::class . ": {$error->getMessage()} in {$error->getFile()}:{$error->getLine()}");
-            if ($error instanceof Error && Release::isChanging($this->root, time())) {
+            $report = $error::class . ": {$error->getMessage()} in {$error->getFile()}:{$error->getLine()}";
+            if (Release::isChanging($this->root, time())) {
+                $this->installation->log->warning("While files were being replaced: {$report}");
+
                 return $this->unavailable($request, 'An update is being put in place.', true);
             }
+
+            $this->installation->log->error($report);
 
             return $this->status($request, 500, 'Something went wrong', 'The request was not completed. The person who runs this site can find the reason in log.txt.');
         }

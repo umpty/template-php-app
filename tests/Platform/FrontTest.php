@@ -77,6 +77,17 @@ final class FrontTest extends SiteTestCase
         self::assertStringContainsString('no such table: notes', (string) file_get_contents($this->site->directory . '/log.txt'));
     }
 
+    public function testCallsAFailureAnUpdateWhileFilesAreBeingReplaced(): void
+    {
+        $this->site->request('GET', '/');
+        $this->site->database()->change('DROP TABLE notes');
+        mkdir($this->site->root . '/src');
+        touch($this->site->root . '/src/App.php');
+
+        self::assertShows('An update is being put in place.', $this->site->request('GET', '/'), 503);
+        self::assertStringContainsString('warning While files were being replaced: PDOException', (string) file_get_contents($this->site->directory . '/log.txt'));
+    }
+
     public function testNoticesAFormThatPhpThrewAway(): void
     {
         self::assertShows('Too large', $this->site->request('POST', '/', server: ['CONTENT_LENGTH' => '99999999', 'HTTP_SEC_FETCH_SITE' => 'same-origin']), 413);

@@ -88,7 +88,7 @@ final readonly class Settings
      */
     private function write(string $content): void
     {
-        $new = $this->path . '.new';
+        $new = $this->path . '.' . bin2hex(random_bytes(4));
         if (file_put_contents($new, $content) !== strlen($content)) {
             throw new Unavailable('The settings in config.ini cannot be written. Check the free space.');
         }

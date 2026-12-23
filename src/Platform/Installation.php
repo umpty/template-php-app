@@ -12,6 +12,10 @@ use RuntimeException;
 
 /**
  * Opens the data of an installation, and brings it to the format of this version when it is older.
+ *
+ * Every request holds the lock together with the others, and an update holds it alone. Whoever wants the lock first
+ * passes the entrance. An update keeps the entrance closed while it waits, or on a busy site there would always be one
+ * more request before it.
  */
 final readonly class Installation
 {
@@ -42,10 +46,9 @@ final readonly class Installation
     public function open(): Runtime
     {
         $this->prepare();
-        $lock = $this->lock();
-        if (!self::wait($lock, LOCK_SH, self::WAIT_FOR_UPDATE_SECONDS)) {
-            throw new Unavailable('An update is being finished.', passes: true);
-        }
+        $entrance = self::file($this->paths->entrance);
+        $lock = self::file($this->paths->lock);
+        self::enter($entrance, $lock);
         $settings = new Settings($this->paths->settings, $this->defaults, $this->renamed, $this->log)->read();
         try {
             $database = $this->database();
@@ -59,7 +62,7 @@ final readonly class Installation
             throw $this->newer($database);
         }
         if ($found < $this->format) {
-            $this->update($database, $lock);
+            $this->update($database, $entrance, $lock);
         }
 
         return new Runtime($this->version, $settings, $database, $this->paths, $this->log, $lock);
@@ -83,31 +86,44 @@ final readonly class Installation
     /**
      * @return resource
      */
-    private function lock(): mixed
+    private static function file(string $path): mixed
     {
-        $lock = is_file($this->paths->lock) && !is_writable($this->paths->lock) ? false : fopen($this->paths->lock, 'c');
-        if ($lock === false) {
+        $file = is_file($path) && !is_writable($path) ? false : fopen($path, 'c');
+        if ($file === false) {
             throw new Unavailable('PHP cannot write to the files in the directory var. Change their owner or their permissions.');
         }
 
-        return $lock;
+        return $file;
     }
 
     /**
-     * @param resource        $lock
-     * @param LOCK_EX|LOCK_SH $kind
+     * Takes the lock together with other requests.
+     *
+     * @param resource $entrance
+     * @param resource $lock
      */
-    private static function wait(mixed $lock, int $kind, int $seconds): bool
+    private static function enter(mixed $entrance, mixed $lock): void
+    {
+        self::take($entrance, LOCK_SH, self::WAIT_FOR_UPDATE_SECONDS);
+        self::take($lock, LOCK_SH, self::WAIT_FOR_UPDATE_SECONDS);
+        flock($entrance, LOCK_UN);
+    }
+
+    /**
+     * @param resource        $file
+     * @param LOCK_EX|LOCK_SH $kind
+     *
+     * @throws Unavailable when it takes too long
+     */
+    private static function take(mixed $file, int $kind, int $seconds): void
     {
         $until = hrtime(true) + $seconds * 1_000_000_000;
-        while (!flock($lock, $kind | LOCK_NB)) {
+        while (!flock($file, $kind | LOCK_NB)) {
             if (hrtime(true) > $until) {
-                return false;
+                throw new Unavailable('An update is being finished.', passes: true);
             }
-            usleep(20_000);
+            usleep(10_000);
         }
-
-        return true;
     }
 
     private function database(): Database
@@ -139,14 +155,14 @@ final readonly class Installation
     }
 
     /**
+     * @param resource $entrance
      * @param resource $lock
      */
-    private function update(Database $database, mixed $lock): void
+    private function update(Database $database, mixed $entrance, mixed $lock): void
     {
         flock($lock, LOCK_UN);
-        if (!self::wait($lock, LOCK_EX, self::WAIT_FOR_REQUESTS_SECONDS)) {
-            throw new Unavailable('An update is being finished.', passes: true);
-        }
+        self::take($entrance, LOCK_EX, self::WAIT_FOR_UPDATE_SECONDS);
+        self::take($lock, LOCK_EX, self::WAIT_FOR_REQUESTS_SECONDS);
         set_time_limit(0);
         ignore_user_abort(true);
         $found = self::format($database);
@@ -163,6 +179,7 @@ final readonly class Installation
             }
         }
         flock($lock, LOCK_SH);
+        flock($entrance, LOCK_UN);
     }
 
     /**
