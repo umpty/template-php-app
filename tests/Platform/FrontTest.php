@@ -93,6 +93,14 @@ final class FrontTest extends SiteTestCase
         self::assertShows('Too large', $this->site->request('POST', '/', server: ['CONTENT_LENGTH' => '99999999', 'HTTP_SEC_FETCH_SITE' => 'same-origin']), 413);
     }
 
+    public function testKeepsARequestThatHasNoFormAndFits(): void
+    {
+        $request = Request::fromPhp(['REQUEST_METHOD' => 'POST', 'CONTENT_LENGTH' => '20', 'HTTP_X_FORWARDED_PROTO' => 'https'], [], []);
+
+        self::assertFalse($request->truncated);
+        self::assertFalse($request->secure);
+    }
+
     #[DataProvider('addresses')]
     public function testFindsItsPlaceInTheAddress(string $uri, string $script, string $base, string $path): void
     {

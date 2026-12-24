@@ -7,6 +7,7 @@ namespace Umpty\TemplatePhpApp\Tests;
 use PHPUnit\Framework\Attributes\CoversNamespace;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
+use Umpty\TemplatePhpApp\Note;
 use Umpty\TemplatePhpApp\Notes;
 use Umpty\TemplatePhpApp\Platform\Database;
 use Umpty\TemplatePhpApp\Schema;
@@ -21,11 +22,11 @@ final class UpgradeTest extends SiteTestCase
     public function testKeepsEverythingOfAnEarlierFormat(string $fixture): void
     {
         $this->install($fixture);
-        $content = file_get_contents($fixture . '/content.json');
+        $content = (string) file_get_contents($fixture . '/content.json');
 
         foreach (['first', 'second'] as $visit) {
             self::assertShows('Pantry', $this->site->request('GET', '/'));
-            self::assertSame($content, json_encode(new Notes($this->site->database())->latest(), JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n", $visit);
+            self::assertKept($content, new Notes($this->site->database())->latest(), $visit);
         }
         self::assertSame(array_key_last(Schema::steps()), $this->format());
         self::assertStringStartsWith('; a remark of the owner', (string) file_get_contents($this->site->directory . '/config.ini'));
@@ -74,6 +75,26 @@ final class UpgradeTest extends SiteTestCase
 
         Database::open($path)->connection->exec('DROP TRIGGER broken');
         self::assertShows('Pantry', $this->site->request('GET', '/'));
+    }
+
+    /**
+     * Compares only what the earlier format had, so that a new field needs no new content for it.
+     *
+     * @param list<Note> $notes
+     */
+    private static function assertKept(string $content, array $notes, string $message): void
+    {
+        $kept = json_decode($content, true, flags: JSON_THROW_ON_ERROR);
+        $found = json_decode(json_encode($notes, JSON_THROW_ON_ERROR), true, flags: JSON_THROW_ON_ERROR);
+        self::assertIsArray($kept);
+        self::assertIsArray($found);
+        self::assertSameSize($kept, $found, $message);
+        foreach ($kept as $number => $note) {
+            $now = $found[$number] ?? null;
+            self::assertIsArray($note);
+            self::assertIsArray($now);
+            self::assertSame($note, array_intersect_key($now, $note), $message);
+        }
     }
 
     private function install(string $fixture): void
