@@ -196,12 +196,12 @@ final readonly class Installation
             }
             $database->transaction(function () use ($database, $format, $step): void {
                 $database->change('CREATE TABLE IF NOT EXISTS facts (name TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID');
-                $step($database->connection);
+                $database->apply($step);
                 $database->change(
                     "INSERT INTO facts (name, value) VALUES ('version', :version) ON CONFLICT (name) DO UPDATE SET value = excluded.value",
                     ['version' => $this->version],
                 );
-                $database->connection->exec("PRAGMA user_version = {$format}");
+                $database->setFormat($format);
             });
         }
     }

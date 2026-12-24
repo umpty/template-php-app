@@ -70,6 +70,16 @@ parameters:
       message: 'debug output does not ship'
   disallowedMethodCalls:
     -
+      method:
+        - 'PDO::exec()'
+        - 'PDO::prepare()'
+        - 'PDO::query()'
+      message: 'write the query in the code and bind its values'
+      allowParamsAnywhere:
+        -
+          position: 1
+          typeString: 'literal-string'
+    -
       method: 'PHPUnit\Framework\Assert::assertEquals()'
       message: 'it compares loosely, use assertSame() for scalars and arrays'
       allowParamsAnywhere:

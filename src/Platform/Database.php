@@ -18,7 +18,7 @@ final readonly class Database
 {
     private const int WAIT_SECONDS = 10;
 
-    private function __construct(public PDO $connection) {}
+    private function __construct(private PDO $connection) {}
 
     /**
      * @throws PDOException when the file cannot be opened or is not a database
@@ -88,6 +88,22 @@ final readonly class Database
     public function change(string $query, array $values = []): int
     {
         return $this->execute($query, $values)->rowCount();
+    }
+
+    /**
+     * Hands the connection to a step of the schema, which uses PDO and nothing else of the program.
+     *
+     * @param Closure(PDO): void $step
+     */
+    public function apply(Closure $step): void
+    {
+        $step($this->connection);
+    }
+
+    public function setFormat(int $format): void
+    {
+        // @phpstan-ignore disallowed.method (SQLite binds no value in a PRAGMA, and a number cannot change the statement)
+        $this->connection->exec("PRAGMA user_version = {$format}");
     }
 
     public function lastId(): int
