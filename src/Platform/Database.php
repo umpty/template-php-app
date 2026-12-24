@@ -39,6 +39,7 @@ final readonly class Database
     }
 
     /**
+     * @param literal-string                                 $query
      * @param array<non-decimal-int-string, int|string|null> $values
      *
      * @return list<Row>
@@ -56,6 +57,7 @@ final readonly class Database
     /**
      * Reads one row at a time, for results that may not fit in memory.
      *
+     * @param literal-string                                 $query
      * @param array<non-decimal-int-string, int|string|null> $values
      *
      * @return iterable<Row>
@@ -69,6 +71,7 @@ final readonly class Database
     }
 
     /**
+     * @param literal-string                                 $query
      * @param array<non-decimal-int-string, int|string|null> $values
      */
     public function row(string $query, array $values = []): ?Row
@@ -79,6 +82,7 @@ final readonly class Database
     /**
      * Runs a statement that changes something and returns how many rows it touched.
      *
+     * @param literal-string                                 $query
      * @param array<non-decimal-int-string, int|string|null> $values
      */
     public function change(string $query, array $values = []): int
@@ -129,6 +133,7 @@ final readonly class Database
     }
 
     /**
+     * @param literal-string                                 $query
      * @param array<non-decimal-int-string, int|string|null> $values
      */
     private function execute(string $query, array $values): PDOStatement

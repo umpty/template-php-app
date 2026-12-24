@@ -35,4 +35,4 @@ runs the lint, tests and audit of CI. `make fmt` formats. `make serve` runs the 
 - **A step in `src/Schema.php` never changes once it was released,** and uses PDO and nothing else of the program.
 - **A renamed setting goes into `Config::RENAMED`.** The program renames it in the file of the user.
 
-After the release of a new format, before the next change to it, run `make fixture`. It keeps an installation of that format in `tests/fixtures/`, and the upgrade test opens every one of them.
+After the release of a new format, before the next change to it, run `make fixture`. It keeps an installation of that format in `tests/fixtures/`, and the upgrade test opens every one of them. The test fails when an earlier format has none: make it in a checkout of the release that wrote that format.

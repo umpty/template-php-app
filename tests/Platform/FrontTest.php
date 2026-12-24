@@ -61,7 +61,9 @@ final class FrontTest extends SiteTestCase
         self::assertFileDoesNotExist($this->site->directory . '/data.sqlite');
         self::assertSame(200, $this->site->request('GET', '/', server: ['DOCUMENT_ROOT' => $root, 'REDIRECT_UMPTY_GUARD' => '1'])->status);
         self::assertSame(200, $this->site->request('GET', '/', server: ['DOCUMENT_ROOT' => $this->site->directory])->status);
-        $answer = $this->site->request('GET', '/x/public/', server: ['DOCUMENT_ROOT' => $root, 'SCRIPT_NAME' => '/x/public/index.php']);
+        $inPublic = ['DOCUMENT_ROOT' => $root, 'SCRIPT_NAME' => '/x/public/index.php'];
+        self::assertShows('Point it at the directory public', $this->site->request('GET', '/x/public/', server: $inPublic), 503);
+        $answer = $this->site->request('GET', '/x/public/', server: [...$inPublic, 'REDIRECT_UMPTY_PUBLIC' => '1']);
         self::assertSame([303, '/x/'], [$answer->status, $answer->headers['Location'] ?? null]);
     }
 
@@ -75,6 +77,16 @@ final class FrontTest extends SiteTestCase
         self::assertShows('Something went wrong', $page, 500);
         self::assertStringNotContainsString('notes', $page->body);
         self::assertStringContainsString('no such table: notes', (string) file_get_contents($this->site->directory . '/log.txt'));
+    }
+
+    public function testTheLinterRefusesAQueryBuiltFromInput(): void
+    {
+        $this->site->request('POST', '/', ['text' => 'a']);
+        $this->site->request('POST', '/', ['text' => 'b']);
+        $id = Request::fromPhp([], ['id' => '1 OR 1 = 1'], [])->query['id'] ?? '';
+
+        // @phpstan-ignore argument.type (the proof: when the linter stops refusing this query, it reports this line)
+        self::assertSame(2, $this->site->database()->change("DELETE FROM notes WHERE id = {$id}"));
     }
 
     public function testCallsAFailureAnUpdateWhileFilesAreBeingReplaced(): void

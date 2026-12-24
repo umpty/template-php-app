@@ -6,7 +6,7 @@ Starting point for umpty PHP application projects.
 
 ## Install and update
 
-Needs a web host with PHP 8.5 and HTTPS, and nothing else. In a directory that the web server serves:
+Needs a web host with PHP 8.5 and HTTPS. Apache also needs `mod_rewrite` and `AllowOverride All`: a 403 or a list of files instead of the page means that one is missing. In a directory that the web server serves:
 
 ```sh
 git clone --branch release https://github.com/umpty/template-php-app.git
@@ -16,6 +16,13 @@ Update:
 
 ```sh
 git -C template-php-app pull
+```
+
+When an update was interrupted and the command now refuses:
+
+```sh
+find template-php-app/.git -name '*.lock' -delete
+git -C template-php-app reset --hard origin/release
 ```
 
 Without Git, one command does both:
