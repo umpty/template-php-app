@@ -32,20 +32,24 @@ final readonly class Cli
     public function run(array $arguments): int
     {
         try {
-            $option = array_find($arguments, static fn(string $argument): bool => str_starts_with($argument, '-'));
+            $end = array_search('--', $arguments, true);
+            $before = $end === false ? $arguments : array_slice($arguments, 0, $end);
+            $words = $end === false ? $arguments : [...$before, ...array_slice($arguments, $end + 1)];
+            $option = array_find($before, static fn(string $argument): bool => str_starts_with($argument, '-'));
 
             return match (true) {
                 $option === '--help', $option === '-h' => $this->print(self::USAGE),
                 $option === '--version' => $this->print(Version::CURRENT . "\n"),
-                $arguments === ['status'] => $this->status(),
-                $arguments === [] => $this->refuse('the command is missing'),
-                default => $this->refuse('unexpected argument ' . ($option ?? ($arguments[0] === 'status' ? $arguments[1] ?? '' : $arguments[0]))),
+                $option !== null => $this->refuse("unexpected argument {$option}"),
+                $words === [] => $this->refuse('the command is missing'),
+                $words === ['status'] => $this->status(),
+                default => $this->refuse('unexpected argument ' . ($words[0] === 'status' ? $words[1] ?? '' : $words[0])),
             };
         } catch (ErrorException|RuntimeException $error) {
             if (str_contains($error->getMessage(), self::CLOSED_PIPE)) {
                 return 0;
             }
-            $this->errors->fwrite("template-php-app: {$error->getMessage()}\n");
+            $this->report("{$error->getMessage()}\n");
 
             return 1;
         }
@@ -67,8 +71,20 @@ final readonly class Cli
 
     private function refuse(string $problem): int
     {
-        $this->errors->fwrite("template-php-app: {$problem}\n" . self::USAGE);
+        $this->report("{$problem}\n" . self::USAGE);
 
         return 2;
+    }
+
+    /**
+     * When stderr is closed too, the exit code is all that is left to tell.
+     */
+    private function report(string $text): void
+    {
+        try {
+            $this->errors->fwrite("template-php-app: {$text}");
+        } catch (ErrorException) {
+            return;
+        }
     }
 }

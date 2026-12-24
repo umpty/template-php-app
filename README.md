@@ -49,6 +49,7 @@ On Apache and LiteSpeed the included `.htaccess` keeps everything but `public/` 
 ```nginx
 root /srv/template-php-app/public;
 location / {
+    add_header X-Content-Type-Options nosniff always;
     try_files $uri /index.php$is_args$args;
 }
 location = /index.php {
