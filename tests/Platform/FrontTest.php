@@ -61,7 +61,9 @@ final class FrontTest extends SiteTestCase
         self::assertFileDoesNotExist($this->site->directory . '/data.sqlite');
         self::assertSame(200, $this->site->request('GET', '/', server: ['DOCUMENT_ROOT' => $root, 'REDIRECT_UMPTY_GUARD' => '1'])->status);
         self::assertSame(200, $this->site->request('GET', '/', server: ['DOCUMENT_ROOT' => $this->site->directory])->status);
-        $answer = $this->site->request('GET', '/x/public/', server: ['DOCUMENT_ROOT' => $root, 'SCRIPT_NAME' => '/x/public/index.php']);
+        $inPublic = ['DOCUMENT_ROOT' => $root, 'SCRIPT_NAME' => '/x/public/index.php'];
+        self::assertShows('Point it at the directory public', $this->site->request('GET', '/x/public/', server: $inPublic), 503);
+        $answer = $this->site->request('GET', '/x/public/', server: [...$inPublic, 'REDIRECT_UMPTY_PUBLIC' => '1']);
         self::assertSame([303, '/x/'], [$answer->status, $answer->headers['Location'] ?? null]);
     }
 

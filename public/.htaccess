@@ -1,5 +1,6 @@
 Options -Indexes
 RewriteEngine On
+RewriteRule ^ - [E=UMPTY_PUBLIC:1]
 RewriteRule ^(?!index\.php$).*\.php - [F,L]
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteRule ^ index.php [L]

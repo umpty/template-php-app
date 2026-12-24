@@ -35,7 +35,8 @@ final readonly class Front
     public function respond(array $server, Request $request, Closure $program): Response
     {
         if (self::isExposed($server, $this->root)) {
-            if (str_ends_with($request->base, '/public')) {
+            // Apache does not apply the rules above `public` to an address in it, so the guard is missing there. When the rules of `public` ran, the address above it shows whether the guard works.
+            if (str_ends_with($request->base, '/public') && self::isSet($server, 'UMPTY_PUBLIC')) {
                 return Response::redirect(substr($request->base, 0, -strlen('public')));
             }
 
@@ -85,15 +86,20 @@ final readonly class Front
      */
     private static function isExposed(array $server, string $root): bool
     {
-        foreach (array_keys($server) as $name) {
-            if (is_string($name) && preg_match('/^(REDIRECT_)*UMPTY_GUARD$/', $name) === 1) {
-                return false;
-            }
-        }
         $served = $server['DOCUMENT_ROOT'] ?? null;
         $served = is_string($served) && $served !== '' ? realpath($served) : false;
 
-        return $served !== false && str_starts_with(realpath($root) . '/', rtrim($served, '/') . '/');
+        return !self::isSet($server, 'UMPTY_GUARD') && $served !== false && str_starts_with(realpath($root) . '/', rtrim($served, '/') . '/');
+    }
+
+    /**
+     * Whether a rule in an `.htaccess` set the name. Apache puts `REDIRECT_` before it each time it rewrites the address.
+     *
+     * @param array<array-key, mixed> $server
+     */
+    private static function isSet(array $server, string $name): bool
+    {
+        return array_any(array_keys($server), static fn(int|string $key): bool => preg_match("/^(REDIRECT_)*{$name}$/", (string) $key) === 1);
     }
 
     /**
