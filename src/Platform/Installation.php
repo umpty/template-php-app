@@ -28,12 +28,13 @@ final readonly class Installation
     private int $format;
 
     /**
-     * @param string                                   $directory where everything of the user is
-     * @param string                                   $defaults  the `config.ini` of a new installation
-     * @param array<string, string>                    $renamed   the old name of a setting and its current one
-     * @param non-empty-array<int, Closure(PDO): void> $steps     from each format of the database to the next, under the number they lead to
+     * @param string                                   $directory  where everything of the user is
+     * @param string                                   $defaults   the `config.ini` of a new installation
+     * @param array<string, string>                    $renamed    the old name of a setting and its current one
+     * @param non-empty-array<int, Closure(PDO): void> $steps      from each format of the database to the next, under the number they lead to
+     * @param list<string>                             $extensions the extensions of PHP that the program needs, as `composer.json` requires them
      */
-    public function __construct(string $directory, private string $version, private string $defaults, private array $renamed, private array $steps)
+    public function __construct(string $directory, private string $version, private string $defaults, private array $renamed, private array $steps, private array $extensions = [])
     {
         $this->paths = new Paths($directory);
         $this->log = new Log($this->paths->log);
@@ -45,6 +46,10 @@ final readonly class Installation
      */
     public function open(): Runtime
     {
+        $missing = array_filter($this->extensions, static fn(string $extension): bool => !extension_loaded($extension));
+        if ($missing !== []) {
+            throw new Unavailable('PHP on this server lacks an extension that the program needs: ' . implode(', ', $missing) . '.');
+        }
         $this->prepare();
         $entrance = self::file($this->paths->entrance);
         $lock = self::file($this->paths->lock);

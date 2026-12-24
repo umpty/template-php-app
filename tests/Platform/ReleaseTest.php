@@ -102,6 +102,9 @@ final class ReleaseTest extends SiteTestCase
 
         unlink("{$this->site->root}/src/Version.php");
         self::assertMatchesRegularExpression('/^503 .*An update is being put in place, or a file/s', $this->ask('/'));
+        self::assertContains('Refresh: 2', http_get_last_response_headers() ?? []);
+        self::assertMatchesRegularExpression('/^503 /', $this->ask('/', 'POST'));
+        self::assertNotContains('Refresh: 2', http_get_last_response_headers() ?? []);
     }
 
     public function testDoesWithoutTheCacheUntilTheFilesHaveSettled(): void
@@ -164,9 +167,9 @@ final class ReleaseTest extends SiteTestCase
     /**
      * The body of an answer. For a page of the program it starts with the status and the version in the footer.
      */
-    private function ask(string $address): string
+    private function ask(string $address, string $method = 'GET'): string
     {
-        $body = (string) file_get_contents("http://{$this->address}{$address}", context: stream_context_create(['http' => ['ignore_errors' => true, 'timeout' => 20]]));
+        $body = (string) file_get_contents("http://{$this->address}{$address}", context: stream_context_create(['http' => ['method' => $method, 'ignore_errors' => true, 'timeout' => 20]]));
         if (preg_match('~<footer class="muted">([^<]+)</footer>~', $body, $match) === 1) {
             return "OK {$match[1]}";
         }

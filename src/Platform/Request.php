@@ -60,6 +60,19 @@ final readonly class Request
     }
 
     /**
+     * The same request as it reached the proxy in front of this site. Only a proxy at one of the addresses is believed, and only that it received the request over HTTPS.
+     *
+     * @param string $proxies addresses as the web server gives them, with spaces or commas between them
+     */
+    public function behind(string $proxies): self
+    {
+        $proxies = preg_split('/[\s,]+/', $proxies, flags: PREG_SPLIT_NO_EMPTY);
+        $believed = !$this->secure && strtolower($this->headers['x-forwarded-proto'] ?? '') === 'https' && in_array($this->address, $proxies === false ? [] : $proxies, true);
+
+        return $believed ? clone($this, ['secure' => true]) : $this;
+    }
+
+    /**
      * PHP drops the whole form when it is larger than the server accepts, and only the length still tells.
      */
     private static function isTruncated(int $length): bool

@@ -6,6 +6,7 @@ namespace Umpty\TemplatePhpApp\Platform;
 
 use Closure;
 use ErrorException;
+use PDOException;
 use Throwable;
 
 /**
@@ -13,6 +14,20 @@ use Throwable;
  */
 final readonly class Front
 {
+    private const int SQLITE_FULL = 13;
+    private const array TYPES = [
+        'css' => 'text/css; charset=utf-8',
+        'gif' => 'image/gif',
+        'ico' => 'image/x-icon',
+        'jpg' => 'image/jpeg',
+        'js' => 'text/javascript; charset=utf-8',
+        'png' => 'image/png',
+        'svg' => 'image/svg+xml',
+        'txt' => 'text/plain; charset=utf-8',
+        'webp' => 'image/webp',
+        'woff2' => 'font/woff2',
+    ];
+
     /**
      * @param string $root the directory of the program
      */
@@ -34,6 +49,10 @@ final readonly class Front
      */
     public function respond(array $server, Request $request, Closure $program): Response
     {
+        $file = $this->file($request);
+        if ($file !== null) {
+            return $file;
+        }
         if (self::isExposed($server, $this->root)) {
             // Apache does not apply the rules above `public` to an address in it, so the guard is missing there. When the rules of `public` ran, the address above it shows whether the guard works.
             if (str_ends_with($request->base, '/public') && self::isSet($server, 'UMPTY_PUBLIC')) {
@@ -42,14 +61,18 @@ final readonly class Front
 
             return $this->status($request, 503, 'Not available', 'The web server gives access to the files of the program. Point it at the directory public, and at nothing above it.');
         }
-        if ($request->method === 'POST' && !$request->isFromHere()) {
-            return $this->status($request, 403, 'Refused', 'The request did not come from a page of this site.');
-        }
-        if ($request->truncated) {
-            return $this->status($request, 413, 'Too large', 'What was sent is larger than this server accepts.');
-        }
         try {
-            return $program($this->installation->open(), $request);
+            $runtime = $this->installation->open();
+            $proxies = $runtime->settings['proxy'] ?? null;
+            $request = $request->behind(is_string($proxies) ? $proxies : '');
+            if ($request->method === 'POST' && !$request->isFromHere()) {
+                return $this->status($request, 403, 'Refused', 'The request did not come from a page of this site.');
+            }
+            if ($request->truncated) {
+                return $this->status($request, 413, 'Too large', 'What was sent is larger than this server accepts.');
+            }
+
+            return $program($runtime, $request);
         } catch (Unavailable $error) {
             return $this->unavailable($request, $error->getMessage(), $error->passes);
         } catch (Throwable $error) {
@@ -61,9 +84,28 @@ final readonly class Front
             }
 
             $this->installation->log->error($report);
+            if ($error instanceof PDOException && ($error->errorInfo[1] ?? null) === self::SQLITE_FULL) {
+                return $this->status($request, 500, 'Something went wrong', 'The request was not completed: the disk of this site is full. The person who runs it has to free space.');
+            }
 
             return $this->status($request, 500, 'Something went wrong', 'The request was not completed. The person who runs this site can find the reason in log.txt.');
         }
+    }
+
+    /**
+     * A file of `public`. The program sends it, because not every web server can add a header to a file that it sends itself.
+     * Only an address with a version in it may be kept by the browser.
+     */
+    private function file(Request $request): ?Response
+    {
+        $type = self::TYPES[pathinfo($request->path, PATHINFO_EXTENSION)] ?? null;
+        $path = "{$this->root}/public{$request->path}";
+        if ($type === null || !in_array($request->method, ['GET', 'HEAD'], true) || preg_match('~^(/[a-z0-9_-][a-z0-9._-]*)+$~i', $request->path) !== 1 || !is_file($path)) {
+            return null;
+        }
+        $response = new Response(200, ['Content-Type' => $type, 'Cross-Origin-Resource-Policy' => 'same-origin'], (string) file_get_contents($path));
+
+        return isset($request->query['v']) ? $response->with('Cache-Control', 'public, max-age=31536000, immutable') : $response;
     }
 
     public function send(Request $request, Response $response): void

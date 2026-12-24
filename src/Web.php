@@ -15,6 +15,9 @@ use Umpty\TemplatePhpApp\Platform\Runtime;
  */
 final class Web
 {
+    /** The extensions of PHP that `composer.json` requires. A test compares the two, and the README names them. */
+    public const array EXTENSIONS = ['mbstring', 'pdo', 'pdo_sqlite', 'Zend OPcache'];
+
     public static function run(string $root, string $version): void
     {
         ini_set('display_errors', '0');
@@ -26,7 +29,7 @@ final class Web
 
     public static function installation(string $directory, string $version): Installation
     {
-        return new Installation($directory, $version, Config::DEFAULTS, Config::RENAMED, Schema::steps());
+        return new Installation($directory, $version, Config::DEFAULTS, Config::RENAMED, Schema::steps(), self::EXTENSIONS);
     }
 
     public static function program(Runtime $runtime, Request $request): Response

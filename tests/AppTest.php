@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Umpty\TemplatePhpApp\Tests;
 
 use PHPUnit\Framework\Attributes\CoversNamespace;
+use Umpty\TemplatePhpApp\Web;
 
 #[CoversNamespace('Umpty\TemplatePhpApp')]
 final class AppTest extends SiteTestCase
@@ -36,6 +37,19 @@ final class AppTest extends SiteTestCase
     {
         self::assertShows('Not found', $this->site->request('GET', '/var/data.sqlite'), 404);
         self::assertShows('Not found', $this->site->request('PUT', '/'), 404);
+    }
+
+    public function testNamesTheExtensionsThatComposerRequires(): void
+    {
+        $manifest = json_decode((string) file_get_contents(dirname(__DIR__) . '/composer.json'), true, flags: JSON_THROW_ON_ERROR);
+        self::assertIsArray($manifest);
+        self::assertIsArray($manifest['require'] ?? null);
+        $required = array_values(array_filter(array_keys($manifest['require']), static fn(int|string $name): bool => str_starts_with((string) $name, 'ext-')));
+
+        self::assertSame($required, array_map(static fn(string $extension): string => 'ext-' . strtolower(strtr($extension, ' ', '-')), Web::EXTENSIONS));
+        foreach (Web::EXTENSIONS as $extension) {
+            self::assertStringContainsString("`{$extension}`", (string) file_get_contents(dirname(__DIR__) . '/README.md'));
+        }
     }
 
     public function testUsesItsNameWhenTheSettingIsEmpty(): void

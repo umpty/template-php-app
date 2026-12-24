@@ -34,6 +34,9 @@ try {
     http_response_code(503);
     header('Content-Type: text/plain');
     header('Retry-After: 2');
-    header('Refresh: 2');
+    // A form that was sent does not come back with a reload: the browser would ask for the page and lose it.
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+        header('Refresh: 2');
+    }
     exit("An update is being put in place, or a file of the program is missing. Try again in a moment.\n");
 }

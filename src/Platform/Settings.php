@@ -7,7 +7,7 @@ namespace Umpty\TemplatePhpApp\Platform;
 use ErrorException;
 
 /**
- * Reads `config.ini`, creates it on the first start and gives a renamed setting its new name.
+ * Reads `config.ini`, creates it on the first start, gives a renamed setting its new name and adds a new one.
  */
 final readonly class Settings
 {
@@ -31,7 +31,7 @@ final readonly class Settings
         if ($content === false) {
             throw new Unavailable('The settings in config.ini cannot be read. Check the permissions of the file.');
         }
-        $current = $this->rename($content);
+        $current = $this->complete($this->rename($content));
         if ($current !== $content) {
             $this->store($current);
         }
@@ -59,14 +59,29 @@ final readonly class Settings
     }
 
     /**
-     * When the file cannot be written the settings still work under their old name.
+     * Puts a setting that a newer version brought at the end, with the remark above it. One that the owner has in a remark is there.
+     */
+    private function complete(string $content): string
+    {
+        $blocks = preg_split('/\n\s*\n/', $this->defaults);
+        foreach ($blocks === false ? [] : $blocks as $block) {
+            if (preg_match('/^[ \t]*([\w.-]+)[ \t]*=/m', $block, $name) === 1 && preg_match("/^[ \\t;#]*{$name[1]}[ \\t]*=/m", $content) !== 1) {
+                $content .= (in_array(substr($content, -1), ['', "\n"], true) ? '' : "\n") . "\n" . trim($block) . "\n";
+            }
+        }
+
+        return $content;
+    }
+
+    /**
+     * When the file cannot be written the settings still work: under their old name, and a new one with its default.
      */
     private function store(string $content): void
     {
         try {
             $this->write($content);
         } catch (ErrorException|Unavailable $error) {
-            $this->log->warning("config.ini has a setting under its old name and cannot be changed: {$error->getMessage()}");
+            $this->log->warning("config.ini is not as this version writes it and cannot be changed: {$error->getMessage()}");
         }
     }
 
@@ -88,13 +103,23 @@ final readonly class Settings
     }
 
     /**
-     * @throws ErrorException when a file cannot be opened or put in place
+     * @throws ErrorException when the file cannot be created or put in place
      * @throws Unavailable    when there is no space
      */
     private function write(string $content): void
     {
         $new = $this->path . '.' . bin2hex(random_bytes(4));
-        if (file_put_contents($new, $content) !== strlen($content)) {
+        try {
+            $complete = file_put_contents($new, $content) === strlen($content);
+        } catch (ErrorException $error) {
+            if (!is_file($new)) {
+                throw $error;
+            }
+            $complete = false;
+        }
+        if (!$complete) {
+            unlink($new);
+
             throw new Unavailable('The settings in config.ini cannot be written. Check the free space.');
         }
         chmod($new, 0o600);

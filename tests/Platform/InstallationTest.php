@@ -7,9 +7,14 @@ namespace Umpty\TemplatePhpApp\Tests\Platform;
 use PHPUnit\Framework\Attributes\CoversNamespace;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
+use Umpty\TemplatePhpApp\Platform\Installation;
 use Umpty\TemplatePhpApp\Platform\Log;
 use Umpty\TemplatePhpApp\Platform\Settings;
+use Umpty\TemplatePhpApp\Platform\Unavailable;
+use Umpty\TemplatePhpApp\Schema;
+use Umpty\TemplatePhpApp\Tests\FullDisk;
 use Umpty\TemplatePhpApp\Tests\SiteTestCase;
+use Umpty\TemplatePhpApp\Version;
 
 #[CoversNamespace('Umpty\TemplatePhpApp')]
 final class InstallationTest extends SiteTestCase
@@ -169,6 +174,53 @@ final class InstallationTest extends SiteTestCase
 
         self::assertMatchesRegularExpression('/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ warning one line\n$/', (string) file_get_contents($path));
         self::assertFileExists($path . '.old');
+    }
+
+    public function testAddsANewSettingAndKeepsWhatTheOwnerWrote(): void
+    {
+        $path = $this->site->directory . '/config.ini';
+        $settings = new Settings($path, "; A remark.\n\n; About one.\none = 1\n\n; About two,\n; in two lines.\ntwo = \"b\"\n\n; About three.\nthree = 3\n", [], new Log($this->site->root . '/log.txt'));
+        file_put_contents($path, "; mine\none = 9\n;three = 4");
+
+        self::assertSame(['one' => '9', 'two' => 'b'], $settings->read());
+        self::assertSame(['one' => '9', 'two' => 'b'], $settings->read());
+        self::assertSame("; mine\none = 9\n;three = 4\n\n; About two,\n; in two lines.\ntwo = \"b\"\n", file_get_contents($path));
+    }
+
+    public function testLeavesNoFileBehindWhenTheDiskIsFull(): void
+    {
+        $settings = new Settings(FullDisk::at($this->site->directory . '/config.ini'), "one = 1\n", [], new Log($this->site->root . '/log.txt'));
+
+        try {
+            $settings->read();
+            self::fail('The settings were written.');
+        } catch (Unavailable $error) {
+            self::assertSame('The settings in config.ini cannot be written. Check the free space.', $error->getMessage());
+        }
+        self::assertSame([], glob($this->site->directory . '/*'));
+    }
+
+    public function testWritesToTheLogOfTheServerWhenTheDiskIsFull(): void
+    {
+        $server = $this->site->root . '/server.log';
+        ini_set('error_log', $server);
+        try {
+            new Log(FullDisk::at($this->site->directory . '/log.txt'))->error('no room');
+        } finally {
+            ini_restore('error_log');
+        }
+
+        self::assertStringContainsString('error no room', (string) file_get_contents($server));
+        self::assertSame(0o600, (int) fileperms($this->site->directory . '/log.txt') & 0o777);
+    }
+
+    public function testNamesTheExtensionThatPhpLacks(): void
+    {
+        $installation = new Installation($this->site->directory, Version::CURRENT, '', [], Schema::steps(), ['pdo_sqlite', 'not there', 'nor this']);
+
+        $this->expectExceptionObject(new Unavailable('PHP on this server lacks an extension that the program needs: not there, nor this.'));
+
+        $installation->open();
     }
 
     private function settings(): Settings
