@@ -18,6 +18,16 @@ final readonly class Log
         $this->write('warning', $message);
     }
 
+    /**
+     * For what every request would find again.
+     */
+    public function warningOnce(string $message): void
+    {
+        if (!is_readable($this->path) || !str_contains((string) file_get_contents($this->path), " {$message}\n")) {
+            $this->warning($message);
+        }
+    }
+
     public function error(string $message): void
     {
         $this->write('error', $message);

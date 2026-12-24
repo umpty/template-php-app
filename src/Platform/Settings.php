@@ -36,7 +36,12 @@ final readonly class Settings
             $this->store($current);
         }
 
-        return self::parse($current);
+        $values = self::parse($current);
+        foreach (array_keys(array_diff_key($values, self::parse($this->defaults))) as $name) {
+            $this->log->warningOnce("config.ini has a setting that does not exist: {$name}");
+        }
+
+        return $values;
     }
 
     /**
