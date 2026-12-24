@@ -34,5 +34,6 @@ runs the lint, tests and audit of CI. `make fmt` formats. `make serve` runs the 
 - **`Release::prepare` and `Web::run` keep their parameters.** The previous version of `public/index.php` may still call them.
 - **A step in `src/Schema.php` never changes once it was released,** and uses PDO and nothing else of the program.
 - **A renamed setting goes into `Config::RENAMED`.** The program renames it in the file of the user.
+- **A page links a file of `public/` with `?v=` and the version.** Only such an address is kept by browsers, for a year, and a new version asks again. `assertShows` in the tests refuses a link without it.
 
 After the release of a new format, before the next change to it, run `make fixture`. It keeps an installation of that format in `tests/fixtures/`, and the upgrade test opens every one of them. The test fails when an earlier format has none: make it in a checkout of the release that wrote that format.

@@ -34,7 +34,7 @@ final readonly class Installation
      * @param non-empty-array<int, Closure(PDO): void> $steps      from each format of the database to the next, under the number they lead to
      * @param list<string>                             $extensions the extensions of PHP that the program needs, as `composer.json` requires them
      */
-    public function __construct(string $directory, private string $version, private string $defaults, private array $renamed, private array $steps, private array $extensions = [])
+    public function __construct(string $directory, public string $version, private string $defaults, private array $renamed, private array $steps, private array $extensions = [])
     {
         $this->paths = new Paths($directory);
         $this->log = new Log($this->paths->log);
