@@ -77,6 +77,16 @@ final class FrontTest extends SiteTestCase
         self::assertStringContainsString('no such table: notes', (string) file_get_contents($this->site->directory . '/log.txt'));
     }
 
+    public function testTheLinterRefusesAQueryBuiltFromInput(): void
+    {
+        $this->site->request('POST', '/', ['text' => 'a']);
+        $this->site->request('POST', '/', ['text' => 'b']);
+        $id = Request::fromPhp([], ['id' => '1 OR 1 = 1'], [])->query['id'] ?? '';
+
+        // @phpstan-ignore argument.type (the proof: when the linter stops refusing this query, it reports this line)
+        self::assertSame(2, $this->site->database()->change("DELETE FROM notes WHERE id = {$id}"));
+    }
+
     public function testCallsAFailureAnUpdateWhileFilesAreBeingReplaced(): void
     {
         $this->site->request('GET', '/');

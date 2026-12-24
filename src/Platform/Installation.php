@@ -201,7 +201,7 @@ final readonly class Installation
                     "INSERT INTO facts (name, value) VALUES ('version', :version) ON CONFLICT (name) DO UPDATE SET value = excluded.value",
                     ['version' => $this->version],
                 );
-                $database->change("PRAGMA user_version = {$format}");
+                $database->connection->exec("PRAGMA user_version = {$format}");
             });
         }
     }
