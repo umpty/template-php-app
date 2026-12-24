@@ -15,6 +15,10 @@ final readonly class Config
         ; The name at the top of the page.
         title = "template-php-app"
 
+        ; The address of a proxy in front of this site that ends HTTPS, as PHP sees it.
+        ; Only from there X-Forwarded-Proto is believed. More than one: with spaces between.
+        proxy = ""
+
         INI;
 
     /** The old name of a setting and its current one. */

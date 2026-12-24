@@ -7,9 +7,14 @@ namespace Umpty\TemplatePhpApp\Tests\Platform;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\CoversNamespace;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Umpty\TemplatePhpApp\Platform\Front;
 use Umpty\TemplatePhpApp\Platform\Html;
 use Umpty\TemplatePhpApp\Platform\Request;
+use Umpty\TemplatePhpApp\Platform\Response;
+use Umpty\TemplatePhpApp\Platform\Runtime;
 use Umpty\TemplatePhpApp\Tests\SiteTestCase;
+use Umpty\TemplatePhpApp\Version;
+use Umpty\TemplatePhpApp\Web;
 
 #[CoversNamespace('Umpty\TemplatePhpApp')]
 final class FrontTest extends SiteTestCase
@@ -41,6 +46,67 @@ final class FrontTest extends SiteTestCase
             'host that is none' => [['HTTP_ORIGIN' => 'https://a"b', 'HTTP_HOST' => 'a"b'], false],
             'nothing' => [[], false],
         ];
+    }
+
+    /**
+     * @param array<non-decimal-int-string, string> $server
+     */
+    #[DataProvider('proxies')]
+    public function testBelievesOnlyTheNamedProxyThatItRanOverHttps(string $setting, array $server, bool $believed): void
+    {
+        file_put_contents($this->site->directory . '/config.ini', "proxy = \"{$setting}\"\n");
+        $server = ['HTTPS' => '', 'HTTP_X_FORWARDED_PROTO' => 'https', ...$server];
+
+        self::assertSame($believed, isset($this->site->request('GET', '/', server: $server)->headers['Strict-Transport-Security']));
+        self::assertSame($believed ? 303 : 403, $this->site->request('POST', '/', ['text' => 'x'], server: [...$server, 'HTTP_ORIGIN' => 'https://app.test'])->status);
+        self::assertSame($believed ? 403 : 303, $this->site->request('POST', '/', ['text' => 'x'], server: [...$server, 'HTTP_ORIGIN' => 'http://app.test'])->status);
+    }
+
+    /**
+     * @return array<non-decimal-int-string, array{string, array<non-decimal-int-string, string>, bool}>
+     */
+    public static function proxies(): array
+    {
+        return [
+            'the named proxy' => ['127.0.0.1', ['REMOTE_ADDR' => '127.0.0.1'], true],
+            'one of two' => ['10.0.0.1, ::1', ['REMOTE_ADDR' => '::1'], true],
+            'a forged header from elsewhere' => ['127.0.0.1', ['REMOTE_ADDR' => '203.0.113.7'], false],
+            'no setting' => ['', ['REMOTE_ADDR' => '127.0.0.1'], false],
+            'no address of the sender' => ['127.0.0.1', [], false],
+            'a proxy that ran without' => ['127.0.0.1', ['REMOTE_ADDR' => '127.0.0.1', 'HTTP_X_FORWARDED_PROTO' => 'http'], false],
+        ];
+    }
+
+    public function testSendsAFileOfPublicItself(): void
+    {
+        mkdir($this->site->root . '/public');
+        file_put_contents($this->site->root . '/public/app.css', 'p {}');
+        file_put_contents($this->site->root . '/public/index.php', '<?php');
+        file_put_contents($this->site->root . '/public/.htaccess', '');
+
+        $file = $this->site->request('GET', '/app.css?v=1');
+        self::assertSame([200, 'p {}', 'text/css; charset=utf-8', 'public, max-age=31536000, immutable'], [$file->status, $file->body, $file->headers['Content-Type'] ?? null, $file->headers['Cache-Control'] ?? null]);
+        self::assertArrayNotHasKey('Cache-Control', $this->site->request('HEAD', '/app.css')->headers);
+        foreach (['/index.php', '/.htaccess', '/app.css/', '/x/../app.css', '/none.css'] as $address) {
+            self::assertSame(404, $this->site->request('GET', $address)->status, $address);
+        }
+        self::assertSame(404, $this->site->request('POST', '/app.css')->status);
+    }
+
+    public function testSaysThatTheDiskIsFull(): void
+    {
+        $server = ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/'];
+        $front = new Front($this->site->root, Web::installation($this->site->directory, Version::CURRENT));
+
+        $page = $front->respond($server, Request::fromPhp($server, [], []), static function (Runtime $runtime): Response {
+            $runtime->database->change('PRAGMA max_page_count = 1');
+            $runtime->database->change('INSERT INTO notes (text, created_at) VALUES (:text, 0)', ['text' => str_repeat('x', 100000)]);
+
+            return Response::redirect('/');
+        });
+
+        self::assertShows('the disk of this site is full', $page, 500);
+        self::assertStringContainsString('database or disk is full', (string) file_get_contents($this->site->directory . '/log.txt'));
     }
 
     public function testSendsSecurityHeaders(): void

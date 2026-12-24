@@ -29,7 +29,9 @@ final class UpgradeTest extends SiteTestCase
             self::assertKept($content, new Notes($this->site->database())->latest(), $visit);
         }
         self::assertSame(array_key_last(Schema::steps()), $this->format());
-        self::assertStringStartsWith('; a remark of the owner', (string) file_get_contents($this->site->directory . '/config.ini'));
+        $settings = (string) file_get_contents($this->site->directory . '/config.ini');
+        self::assertStringStartsWith('; a remark of the owner', $settings);
+        self::assertSame([1, 1], [substr_count($settings, 'title = "Pantry"'), substr_count($settings, "\nproxy = \"\"\n")]);
         self::assertFileDoesNotExist($this->site->directory . '/log.txt');
     }
 

@@ -6,7 +6,7 @@ Starting point for umpty PHP application projects.
 
 ## Install and update
 
-Needs a web host with PHP 8.5 and HTTPS. Apache also needs `mod_rewrite` and `AllowOverride All`: a 403 or a list of files instead of the page means that one is missing. In a directory that the web server serves:
+Needs a web host with HTTPS and PHP 8.5 with the extensions `mbstring`, `pdo`, `pdo_sqlite` and `Zend OPcache`. Apache also needs `mod_rewrite` and `AllowOverride All`: a 403 or a list of files instead of the page means that one is missing. In a directory that the web server serves:
 
 ```sh
 git clone --branch release https://github.com/umpty/template-php-app.git
@@ -50,8 +50,9 @@ php template-php-app/bin/template-php-app status
 | Setting | Default | Means |
 |---|---|---|
 | `title` | `template-php-app` | The name at the top of the page |
+| `proxy` | empty | The address of a proxy in front of the site that ends HTTPS, as PHP sees it, like `127.0.0.1`. More than one: with spaces between. Only from there `X-Forwarded-Proto` is believed. The proxy has to pass on the `Host` it received |
 
-On Apache and LiteSpeed the included `.htaccess` keeps everything but `public/` out of reach. On another server make `public/` the web root and send what is not a file to `index.php`. For nginx, with the address of your PHP:
+On Apache and LiteSpeed the included `.htaccess` keeps everything but `public/` out of reach. OpenLiteSpeed reads it only when it starts: restart it after an update. On another server make `public/` the web root and send what is not a file to `index.php`, or everything: a file that the server sends itself needs `X-Content-Type-Options: nosniff` from it. For nginx, with the address of your PHP:
 
 ```nginx
 root /srv/template-php-app/public;
