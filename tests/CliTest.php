@@ -34,6 +34,8 @@ final class CliTest extends SiteTestCase
             'short help' => [['-h'], 0, "usage: %A\n", ''],
             'version' => [['--version'], 0, "%d.%d.%d\n", ''],
             'status' => [['status'], 0, "version  %s\nnotes    0\n", ''],
+            'end of the options' => [['--', 'status'], 0, "version  %s\nnotes    0\n", ''],
+            'help whatever follows' => [['status', '--help'], 0, "usage: %A\n", ''],
             'nothing' => [[], 2, '', "template-php-app: the command is missing\nusage: %A\n"],
             'unknown command' => [['destroy'], 2, '', "template-php-app: unexpected argument destroy\nusage: %A\n"],
             'extra argument' => [['status', 'now'], 2, '', "template-php-app: unexpected argument now\nusage: %A\n"],
@@ -47,6 +49,13 @@ final class CliTest extends SiteTestCase
 
         self::assertSame(1, $this->execute(['status'], $written, $reported));
         self::assertStringStartsWith('template-php-app: The settings in config.ini cannot be read.', $reported);
+    }
+
+    public function testKeepsTheExitCodeWhenErrorsCannotBeWritten(): void
+    {
+        $cli = new Cli($this->site->directory, new SplTempFileObject(), new SplFileObject(__FILE__));
+
+        self::assertSame(2, $cli->run(['--nope']));
     }
 
     /**
