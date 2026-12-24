@@ -7,6 +7,17 @@ use Umpty\TemplatePhpApp\Platform\Release;
 use Umpty\TemplatePhpApp\Version;
 use Umpty\TemplatePhpApp\Web;
 
+// Every answer carries these, also one that is given before the program can run.
+header_remove('X-Powered-By');
+header('X-Content-Type-Options: nosniff');
+header('Referrer-Policy: same-origin');
+header('Cross-Origin-Opener-Policy: same-origin');
+header('Permissions-Policy: camera=(), geolocation=(), microphone=(), payment=(), usb=()');
+$https = $_SERVER['HTTPS'] ?? 'off';
+if ($https !== 'off' && $https !== '') {
+    header('Strict-Transport-Security: max-age=63072000');
+}
+
 // An older PHP has to be able to read this file, or nobody sees the message. Nothing newer than PHP 7.0 in here.
 if (version_compare(PHP_VERSION, '8.5.0', '<')) {
     http_response_code(503);
