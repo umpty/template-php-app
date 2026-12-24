@@ -47,6 +47,13 @@ final class UpgradeTest extends SiteTestCase
         return $fixtures === [] ? throw new RuntimeException('There are no fixtures') : $fixtures;
     }
 
+    public function testHasAFixtureOfEveryEarlierFormat(): void
+    {
+        $missing = array_filter(array_slice(array_keys(Schema::steps()), 0, -1), static fn(int $format): bool => !is_dir(__DIR__ . "/fixtures/format-{$format}"));
+
+        self::assertSame([], $missing, 'No fixture of format ' . implode(', ', $missing) . '. Run `make fixture` in a checkout of the release that wrote it, and copy the result.');
+    }
+
     public function testCopiesTheDataBeforeItChangesIt(): void
     {
         $this->install(self::fixtures()[0][0]);
