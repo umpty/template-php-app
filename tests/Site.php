@@ -40,7 +40,9 @@ final readonly class Site
     {
         $server = [...['REQUEST_METHOD' => $method, 'REQUEST_URI' => $address, 'SCRIPT_NAME' => '/index.php', 'HTTPS' => 'on', 'HTTP_HOST' => 'app.test', 'REQUEST_TIME' => $now], ...$server];
 
-        return new Front($this->root, Web::installation($this->directory, Version::CURRENT))->respond($server, Request::fromPhp($server, [], $form), Web::program(...));
+        parse_str(explode('?', $address, 2)[1] ?? '', $query);
+
+        return new Front($this->root, Web::installation($this->directory, Version::CURRENT))->respond($server, Request::fromPhp($server, $query, $form), Web::program(...));
     }
 
     public function database(): Database
