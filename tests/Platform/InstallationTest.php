@@ -125,6 +125,16 @@ final class InstallationTest extends SiteTestCase
         self::assertSame("; old = 1\r\n  new=7 ; ours\r\nother = old\r\n", file_get_contents($path));
     }
 
+    public function testWarnsOnceAboutASettingThatDoesNotExist(): void
+    {
+        file_put_contents($this->site->directory . '/config.ini', "colour = x\n");
+
+        $this->settings()->read();
+        $this->settings()->read();
+
+        self::assertSame(1, substr_count((string) file_get_contents($this->site->root . '/log.txt'), 'does not exist: colour'));
+    }
+
     public function testPrefersTheCurrentNameOfASetting(): void
     {
         file_put_contents($this->site->directory . '/config.ini', "old = 7\nnew = 8\n");
