@@ -35,7 +35,9 @@ jobs:
             sleep 5
           done
           jq -e --argjson private "$PRIVATE" '($private or length > 0) and all(.[]; .head.repo.full_name == .base.repo.full_name)' <<< "$pulls"
-          gh api "repos/$GITHUB_REPOSITORY/git/refs" --silent -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA"
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq .object.sha 2> /dev/null)" != "$GITHUB_SHA" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/git/refs" --silent -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA"
+          fi
           gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref "$tag"
         env:
           GH_TOKEN: ${{ github.token }}
