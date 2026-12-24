@@ -136,7 +136,7 @@ final readonly class Front
                 Html::tag('meta', ['charset' => 'utf-8']),
                 Html::tag('meta', ['name' => 'viewport', 'content' => 'width=device-width, initial-scale=1']),
                 Html::tag('title', [], $title),
-                Html::tag('link', ['rel' => 'stylesheet', 'href' => $request->url('/app.css')]),
+                Html::tag('link', ['rel' => 'stylesheet', 'href' => $request->url('/app.css?v=' . rawurlencode($this->installation->version))]),
             ),
             Html::tag('body', [], Html::tag('main', [], Html::tag('h1', [], $title), Html::tag('p', [], $text))),
         )->document())->secured($request->secure);

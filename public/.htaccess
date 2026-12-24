@@ -1,12 +1,13 @@
 Options -Indexes
 RewriteEngine On
 RewriteRule ^ - [E=UMPTY_PUBLIC:1]
+RewriteRule (^|/)\.(?!well-known/) - [F]
 RewriteRule ^(?!index\.php$).*\.php - [F,L]
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteRule ^ index.php [L]
 <IfModule mod_headers.c>
     Header set X-Content-Type-Options "nosniff"
-    <FilesMatch "\.(css|js|svg)$">
-        Header set Cache-Control "public, max-age=31536000, immutable"
+    <FilesMatch "(?<!\.php)$">
+        Header set Cache-Control "public, max-age=31536000, immutable" "expr=%{QUERY_STRING} =~ /(^|&)v=[^&]/"
     </FilesMatch>
 </IfModule>

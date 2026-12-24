@@ -56,8 +56,13 @@ On Apache and LiteSpeed the included `.htaccess` keeps everything but `public/` 
 
 ```nginx
 root /srv/template-php-app/public;
+set $kept "";
+if ($arg_v != "") {
+    set $kept "public, max-age=31536000, immutable";
+}
 location / {
     add_header X-Content-Type-Options nosniff always;
+    add_header Cache-Control $kept;
     try_files $uri /index.php$is_args$args;
 }
 location ~ (^|/)\.(?!well-known/)|\.php$ {
