@@ -34,8 +34,10 @@ final class CliTest extends SiteTestCase
             'short help' => [['-h'], 0, "usage: %A\n", ''],
             'version' => [['--version'], 0, "%d.%d.%d\n", ''],
             'status' => [['status'], 0, "version  %s\nnotes    0\n", ''],
-            'nothing' => [[], 2, '', "usage: %A\n"],
-            'unknown command' => [['destroy'], 2, '', "usage: %A\n"],
+            'nothing' => [[], 2, '', "template-php-app: the command is missing\nusage: %A\n"],
+            'unknown command' => [['destroy'], 2, '', "template-php-app: unexpected argument destroy\nusage: %A\n"],
+            'extra argument' => [['status', 'now'], 2, '', "template-php-app: unexpected argument now\nusage: %A\n"],
+            'unknown option' => [['status', '--nope'], 2, '', "template-php-app: unexpected argument --nope\nusage: %A\n"],
         ];
     }
 
