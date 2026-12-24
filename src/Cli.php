@@ -32,11 +32,14 @@ final readonly class Cli
     public function run(array $arguments): int
     {
         try {
-            return match ($arguments) {
-                ['--help'], ['-h'] => $this->print(self::USAGE),
-                ['--version'] => $this->print(Version::CURRENT . "\n"),
-                ['status'] => $this->status(),
-                default => $this->refuse(),
+            $option = array_find($arguments, static fn(string $argument): bool => str_starts_with($argument, '-'));
+
+            return match (true) {
+                $option === '--help', $option === '-h' => $this->print(self::USAGE),
+                $option === '--version' => $this->print(Version::CURRENT . "\n"),
+                $arguments === ['status'] => $this->status(),
+                $arguments === [] => $this->refuse('the command is missing'),
+                default => $this->refuse('unexpected argument ' . ($option ?? ($arguments[0] === 'status' ? $arguments[1] ?? '' : $arguments[0]))),
             };
         } catch (ErrorException|RuntimeException $error) {
             if (str_contains($error->getMessage(), self::CLOSED_PIPE)) {
@@ -62,9 +65,9 @@ final readonly class Cli
         return 0;
     }
 
-    private function refuse(): int
+    private function refuse(string $problem): int
     {
-        $this->errors->fwrite(self::USAGE);
+        $this->errors->fwrite("template-php-app: {$problem}\n" . self::USAGE);
 
         return 2;
     }
