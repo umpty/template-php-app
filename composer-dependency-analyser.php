@@ -11,5 +11,8 @@ foreach (['bin/*', 'config', 'public'] as $pattern) {
         $configuration->addPathsToScan($matches, isDev: false);
     }
 }
+if (is_dir(__DIR__ . '/tests/browser')) {
+    $configuration->addPathToExclude(__DIR__ . '/tests/browser');
+}
 
 return $configuration;
