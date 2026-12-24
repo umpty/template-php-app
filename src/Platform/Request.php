@@ -53,10 +53,20 @@ final readonly class Request
             self::texts($form),
             $headers,
             $values['REMOTE_ADDR'] ?? '',
-            !in_array(strtolower($values['HTTPS'] ?? 'off'), ['', 'off'], true) || ($headers['x-forwarded-proto'] ?? '') === 'https',
-            ($values['REQUEST_METHOD'] ?? '') === 'POST' && (int) ($values['CONTENT_LENGTH'] ?? 0) > 0 && $form === [],
+            !in_array(strtolower($values['HTTPS'] ?? 'off'), ['', 'off'], true),
+            self::isTruncated((int) ($values['CONTENT_LENGTH'] ?? 0)),
             is_int($time) ? $time : time(),
         );
+    }
+
+    /**
+     * PHP drops the whole form when it is larger than the server accepts, and only the length still tells.
+     */
+    private static function isTruncated(int $length): bool
+    {
+        $limit = ini_parse_quantity((string) ini_get('post_max_size'));
+
+        return $limit > 0 && $length > $limit;
     }
 
     /**

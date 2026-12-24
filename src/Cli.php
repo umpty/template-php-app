@@ -10,6 +10,7 @@ use SplFileObject;
 
 final readonly class Cli
 {
+    private const string CLOSED_PIPE = PHP_OS_FAMILY === 'Windows' ? 'errno=22 ' : 'errno=32 ';
     private const string USAGE = <<<'TEXT'
         usage: template-php-app [--help] [--version] status
 
@@ -38,6 +39,9 @@ final readonly class Cli
                 default => $this->refuse(),
             };
         } catch (ErrorException|RuntimeException $error) {
+            if (str_contains($error->getMessage(), self::CLOSED_PIPE)) {
+                return 0;
+            }
             $this->errors->fwrite("template-php-app: {$error->getMessage()}\n");
 
             return 1;

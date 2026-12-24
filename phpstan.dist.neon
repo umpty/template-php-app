@@ -68,6 +68,15 @@ parameters:
         - 'debug_zval_refcount()'
         - 'dump()'
       message: 'debug output does not ship'
+  disallowedStaticCalls:
+    -
+      method: 'PHPUnit\Framework\Assert::assertEquals()'
+      message: 'it compares loosely, use assertSame() for scalars and arrays'
+      allowParamsAnywhere:
+        -
+          position: 1
+          name: 'expected'
+          typeString: 'object|array<object>'
   disallowedKeywords:
     -
       keyword: 'global'
