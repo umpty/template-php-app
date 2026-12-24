@@ -52,7 +52,7 @@ php template-php-app/bin/template-php-app status
 | `title` | `template-php-app` | The name at the top of the page |
 | `proxy` | empty | The address of a proxy in front of the site that ends HTTPS, as PHP sees it, like `127.0.0.1`. More than one: with spaces between. Only from there `X-Forwarded-Proto` is believed. The proxy has to pass on the `Host` it received |
 
-On Apache and LiteSpeed the included `.htaccess` keeps everything but `public/` out of reach. OpenLiteSpeed reads it only when it starts: restart it after an update. On another server make `public/` the web root and send what is not a file to `index.php`, or everything: a file that the server sends itself needs `X-Content-Type-Options: nosniff` from it. For nginx, with the address of your PHP:
+On Apache and LiteSpeed the included `.htaccess` keeps everything but `public/` out of reach. OpenLiteSpeed reads it only when it starts: restart it after an update. On another server make `public/` the web root and send what is not a file to `index.php`. For nginx, with the address of your PHP:
 
 ```nginx
 root /srv/template-php-app/public;
@@ -60,12 +60,17 @@ location / {
     add_header X-Content-Type-Options nosniff always;
     try_files $uri /index.php$is_args$args;
 }
+location ~ (^|/)\.(?!well-known/)|\.php$ {
+    return 404;
+}
 location = /index.php {
     include fastcgi_params;
     fastcgi_param SCRIPT_FILENAME $document_root/index.php;
     fastcgi_pass unix:/run/php/php-fpm.sock;
 }
 ```
+
+The web server sends the files in `public/` itself. They carry `X-Content-Type-Options: nosniff` on Apache with `mod_headers` and with these rules for nginx. On Apache without `mod_headers` and on OpenLiteSpeed they go out without it, until the header is added in the configuration of the server.
 
 OPcache needs no setting. With `opcache.validate_timestamps=0` together with `opcache.restrict_api` an update works too, but pages stay slower until PHP is restarted.
 

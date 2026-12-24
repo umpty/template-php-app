@@ -77,20 +77,12 @@ final class FrontTest extends SiteTestCase
         ];
     }
 
-    public function testSendsAFileOfPublicItself(): void
+    public function testLeavesTheFilesOfPublicToTheWebServer(): void
     {
-        mkdir($this->site->root . '/public');
-        file_put_contents($this->site->root . '/public/app.css', 'p {}');
-        file_put_contents($this->site->root . '/public/index.php', '<?php');
-        file_put_contents($this->site->root . '/public/.htaccess', '');
+        $rules = (string) file_get_contents(dirname(__DIR__, 2) . '/public/.htaccess');
 
-        $file = $this->site->request('GET', '/app.css?v=1');
-        self::assertSame([200, 'p {}', 'text/css; charset=utf-8', 'public, max-age=31536000, immutable'], [$file->status, $file->body, $file->headers['Content-Type'] ?? null, $file->headers['Cache-Control'] ?? null]);
-        self::assertArrayNotHasKey('Cache-Control', $this->site->request('HEAD', '/app.css')->headers);
-        foreach (['/index.php', '/.htaccess', '/app.css/', '/x/../app.css', '/none.css'] as $address) {
-            self::assertSame(404, $this->site->request('GET', $address)->status, $address);
-        }
-        self::assertSame(404, $this->site->request('POST', '/app.css')->status);
+        self::assertStringContainsString("RewriteCond %{REQUEST_FILENAME} !-f\nRewriteRule ^ index.php [L]\n", $rules);
+        self::assertSame(404, $this->site->request('GET', '/app.css')->status);
     }
 
     public function testSaysThatTheDiskIsFull(): void

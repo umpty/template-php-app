@@ -6,7 +6,7 @@ This project follows the [umpty handbook](https://github.com/umpty/handbook). Re
 make check
 ```
 
-runs the lint, tests and audit of CI. `make fmt` formats. `make serve` runs the program on `http://localhost:8000`. A change is ready when `make check` passes.
+runs the lint, tests and audit of CI. `make fmt` formats. `make serve` runs the program on `http://localhost:8000`. Its server sends the files of `public/` as a web server does, but it also runs every `.php` file there and sends a file whose name starts with a dot, which Apache and the nginx rules of the README refuse. A change is ready when `make check` passes.
 
 ## Requirements
 
