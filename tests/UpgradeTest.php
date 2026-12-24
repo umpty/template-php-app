@@ -73,14 +73,14 @@ final class UpgradeTest extends SiteTestCase
     {
         $this->install(self::fixtures()[0][0]);
         $path = $this->site->directory . '/data.sqlite';
-        Database::open($path)->connection->exec('CREATE TRIGGER broken BEFORE UPDATE ON notes BEGIN SELECT RAISE(ABORT, \'no more room\'); END');
+        Database::open($path)->change('CREATE TRIGGER broken BEFORE UPDATE ON notes BEGIN SELECT RAISE(ABORT, \'no more room\'); END');
         $before = hash_file('sha256', $path);
 
         self::assertShows('No data was lost.', $this->site->request('GET', '/'), 503);
         self::assertSame($before, hash_file('sha256', $path));
         self::assertMatchesRegularExpression('~no more room.*backups/format-1\.sqlite~', (string) file_get_contents($this->site->directory . '/log.txt'));
 
-        Database::open($path)->connection->exec('DROP TRIGGER broken');
+        Database::open($path)->change('DROP TRIGGER broken');
         self::assertShows('Pantry', $this->site->request('GET', '/'));
     }
 

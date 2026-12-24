@@ -26,13 +26,17 @@ final class InstallationTest extends SiteTestCase
         self::assertSame([], glob($this->site->directory . '/backups/*'));
     }
 
+    /**
+     * @param literal-string $change
+     */
     #[DataProvider('newerData')]
     public function testRefusesDataOfANewerVersionAndLeavesItAlone(string $change, string $needed): void
     {
         $this->site->request('GET', '/');
         $path = $this->site->directory . '/data.sqlite';
         $database = $this->site->database();
-        $database->connection->exec($change . '; PRAGMA user_version = 99');
+        $database->change($change);
+        $database->setFormat(99);
         unset($database);
         $before = hash_file('sha256', $path);
 
@@ -41,7 +45,7 @@ final class InstallationTest extends SiteTestCase
     }
 
     /**
-     * @return array<non-decimal-int-string, array{string, string}>
+     * @return array<non-decimal-int-string, array{literal-string, string}>
      */
     public static function newerData(): array
     {
