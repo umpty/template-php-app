@@ -9,5 +9,5 @@ namespace Umpty\TemplatePhpApp;
  */
 final class Version
 {
-    public const string CURRENT = '0.1.3';
+    public const string CURRENT = '0.1.4';
 }
