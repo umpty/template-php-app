@@ -1,0 +1,19 @@
+name: scan
+
+on:
+  schedule:
+    - cron: "41 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    permissions:
+      contents: read
+      security-events: write
+    uses: umpty/.github/.github/workflows/scan.yml@main
+    with:
+      codeql: false
+      semgrep: p/php

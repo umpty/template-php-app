@@ -5,6 +5,7 @@
 .github/managed
 .github/workflows/ci.yml
 .github/workflows/release.yml
+.github/workflows/scan.yml
 .github/workflows/tag.yml
 .htaccess
 .php-cs-fixer.dist.php
